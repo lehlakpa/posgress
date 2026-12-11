@@ -3,6 +3,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 
 import productRoutes from "./routes/product.routes.js";
+import authRoutes from "./routes/auth.routes.js";
 import pool from "./config/database.js";
 import { ensureProductsTable } from "./models/product.model.js";
 
@@ -20,6 +21,7 @@ app.get("/", (req, res) => {
 });
 
 app.use("/api/products", productRoutes);
+app.use("/api/auth", authRoutes);
 
 const PORT = process.env.PORT || 3000;
 
