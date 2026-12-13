@@ -8,7 +8,8 @@ export async function getCustomerMenu(req, res) {
     if (!table) return res.status(404).json({ success: false, message: "Table not found" });
     const products = (await getProducts()).map((product) => ({
       ...product,
-      images: [product.image_1_url, product.image_2_url, product.image_3_url].filter(Boolean)
+      images: [product.image_1_url, product.image_2_url, product.image_3_url].filter(Boolean),
+      currency: "NPR"
     }));
     res.json({ success: true, data: { table, products } });
   } catch (error) {
@@ -38,7 +39,10 @@ export async function placeOrder(req, res) {
     if (result.missingProduct) {
       return res.status(400).json({ success: false, message: "One or more products were not found" });
     }
-    res.status(201).json({ success: true, data: { ...result.order, table_name: table.table_name } });
+    res.status(201).json({
+      success: true,
+      data: { ...result.order, table_name: table.table_name, currency: "NPR" }
+    });
   } catch (error) {
     console.error("Failed to place order:", error.message);
     res.status(500).json({ success: false, message: "Failed to place order" });

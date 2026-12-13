@@ -4,7 +4,9 @@ import {
   getProductById as findProductById,
   updateProduct as saveProduct,
   deleteProduct as removeProduct,
+  setProductImage as saveProductImage,
 } from "../models/product.model.js";
+import { detectImageType, uploadProductImage } from "../utils/cloudflare-r2.js";
 
 function parseImages(images) {
   if (images === undefined) return { values: [null, null, null], provided: false };
@@ -29,7 +31,8 @@ function withImages(product) {
   if (!product) return product;
   return {
     ...product,
-    images: [product.image_1_url, product.image_2_url, product.image_3_url].filter(Boolean)
+    images: [product.image_1_url, product.image_2_url, product.image_3_url].filter(Boolean),
+    currency: "NPR"
   };
 }
 
@@ -127,5 +130,39 @@ export const deleteProduct = async (req, res) => {
   } catch (error) {
     console.error("Failed to delete product:", error.message);
     res.status(500).json({ success: false, message: "Failed to delete product" });
+  }
+};
+
+// Upload one product image to Cloudflare R2 and save its public URL.
+export const uploadProductImageController = async (req, res) => {
+  const productId = req.params.id;
+  const slot = Number(req.params.slot);
+  if (!/^\d+$/.test(productId) || !Number.isInteger(slot) || slot < 1 || slot > 3) {
+    return res.status(400).json({ success: false, message: "Product id or image slot is invalid" });
+  }
+  if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+    return res.status(400).json({ success: false, message: "Send an image file as the raw request body" });
+  }
+  const image = detectImageType(req.body);
+  const declaredType = (req.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (!image || image.contentType !== declaredType) {
+    return res.status(415).json({ success: false, message: "Image content must match PNG, JPEG, or WebP format" });
+  }
+
+  try {
+    const existing = await findProductById(productId);
+    if (!existing) return res.status(404).json({ success: false, message: "Product not found" });
+    const imageUrl = await uploadProductImage({
+      productId,
+      slot,
+      body: req.body,
+      contentType: image.contentType,
+      extension: image.extension
+    });
+    const product = await saveProductImage(productId, slot, imageUrl);
+    res.json({ success: true, data: withImages(product), uploaded_image_url: imageUrl });
+  } catch (error) {
+    console.error("Failed to upload product image:", error.message);
+    res.status(500).json({ success: false, message: "Failed to upload product image" });
   }
 };

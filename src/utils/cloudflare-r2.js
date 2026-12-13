@@ -9,14 +9,13 @@ function requiredEnv(name) {
   return value;
 }
 
-export async function uploadProfileImage({ userId, body, contentType, extension }) {
+async function uploadR2Object({ key, body, contentType }) {
   const accountId = requiredEnv("R2_ACCOUNT_ID");
   const accessKeyId = requiredEnv("R2_ACCESS_KEY_ID");
   const secretAccessKey = requiredEnv("R2_SECRET_ACCESS_KEY");
   const bucket = requiredEnv("R2_BUCKET_NAME");
   const publicBaseUrl = requiredEnv("R2_PUBLIC_URL").replace(/\/+$/, "");
 
-  const key = `profile-images/${userId}/${Date.now()}-${createHash("sha256").update(body).digest("hex").slice(0, 16)}.${extension}`;
   const host = `${accountId}.r2.cloudflarestorage.com`;
   const path = `/${[bucket, ...key.split("/")].map(encodeURIComponent).join("/")}`;
   const now = new Date();
@@ -53,6 +52,18 @@ export async function uploadProfileImage({ userId, body, contentType, extension 
 
   const encodedKey = key.split("/").map(encodeURIComponent).join("/");
   return `${publicBaseUrl}/${encodedKey}`;
+}
+
+export async function uploadProfileImage({ userId, body, contentType, extension }) {
+  const hash = createHash("sha256").update(body).digest("hex").slice(0, 16);
+  const key = `profile-images/${userId}/${Date.now()}-${hash}.${extension}`;
+  return uploadR2Object({ key, body, contentType });
+}
+
+export async function uploadProductImage({ productId, slot, body, contentType, extension }) {
+  const hash = createHash("sha256").update(body).digest("hex").slice(0, 16);
+  const key = `product-images/${productId}/slot-${slot}/${Date.now()}-${hash}.${extension}`;
+  return uploadR2Object({ key, body, contentType });
 }
 
 export function detectImageType(body) {

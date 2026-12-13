@@ -50,6 +50,16 @@ export async function updateProduct(id, { product_name, product_description, pri
   return result.rows[0];
 }
 
+export async function setProductImage(id, slot, imageUrl) {
+  const columns = ["image_1_url", "image_2_url", "image_3_url"];
+  if (!Number.isInteger(slot) || slot < 1 || slot > columns.length) return undefined;
+  const result = await pool.query(
+    `UPDATE products SET ${columns[slot - 1]} = $1 WHERE id = $2 RETURNING *`,
+    [imageUrl, id]
+  );
+  return result.rows[0];
+}
+
 export async function deleteProduct(id) {
   const result = await pool.query(
     "DELETE FROM products WHERE id = $1 RETURNING *",

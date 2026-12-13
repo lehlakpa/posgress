@@ -49,6 +49,8 @@ Base URL examples:
 - Local: `http://localhost:3000`
 - Production: your deployed API origin
 
+All product prices, order line amounts, and totals are in Nepalese Rupees (NPR). Send `price` as a number of rupees; for example, `450` means NPR 450.00.
+
 All JSON endpoints use `Content-Type: application/json`. Authenticated endpoints use:
 
 ```http
@@ -84,7 +86,8 @@ No authentication required. Example response:
         "product_name": "Coffee",
         "product_description": "Ground coffee",
         "images": ["https://cdn.example.com/coffee-1.jpg", "https://cdn.example.com/coffee-2.jpg"],
-        "price": "450.00"
+        "price": "450.00",
+        "currency": "NPR"
       }
     ]
   }
@@ -123,6 +126,7 @@ Example response:
     "payment_method": "cash",
     "payment_status": "pending",
     "total_amount": "900.00",
+    "currency": "NPR",
     "created_at": "2026-12-13T10:00:00.000Z",
     "items": [
       {
@@ -213,7 +217,33 @@ POST /products
 }
 ```
 
-`images` is optional and accepts up to three public `http://` or `https://` image URLs. It may contain fewer than three URLs. The API returns these as `images` on product list, detail, create, and update responses. On update, omitting `images` keeps the existing photos; sending `"images": []` clears them. Photo binaries are not uploaded by this endpoint; upload them to your image host first, then send their public URLs here.
+`images` is optional and accepts up to three public `http://` or `https://` image URLs. It may contain fewer than three URLs. The API returns these as `images` on product list, detail, create, and update responses. On update, omitting `images` keeps the existing photos; sending `"images": []` clears them. To upload photo files directly to Cloudflare R2, create the product first and then use the image upload endpoint below.
+
+### Upload a product photo to Cloudflare R2 (access token required)
+
+```http
+POST /products/:id/images/:slot
+Authorization: Bearer <accessToken>
+Content-Type: image/jpeg
+```
+
+`:slot` must be `1`, `2`, or `3`. Send the image file bytes as the raw request body (not JSON or multipart form data). PNG, JPEG, and WebP are accepted, up to 5 MB per image.
+
+```js
+const response = await fetch(`${API_BASE}/products/${productId}/images/1`, {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${accessToken}`,
+    "Content-Type": file.type
+  },
+  body: file
+});
+const result = await response.json();
+// result.data.images contains the saved Cloudflare public URL(s)
+// result.uploaded_image_url is the URL for this upload
+```
+
+Repeat with slots `2` and `3` for more photos. Uploading another photo to an occupied slot replaces the URL saved on the product.
 
 ### Edit a product (access token required)
 
