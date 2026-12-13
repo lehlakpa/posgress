@@ -8,3 +8,4 @@ export function requireAuth(req, res, next) {
   req.auth = { userId: claims.sub };
   next();
 }
+

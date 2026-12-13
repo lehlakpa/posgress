@@ -7,13 +7,14 @@ import {
   updateProduct,
   deleteProduct
 } from "../controller/product.controller.js";
+import { requireAuth } from "../middleware/auth.middleware.js";
 
 const router = express.Router();
 
-router.post("/", createProduct);
 router.get("/", getProducts);
 router.get("/:id", getProductById);
-router.put("/:id", updateProduct);
-router.delete("/:id", deleteProduct);
+router.post("/", requireAuth, createProduct);
+router.put("/:id", requireAuth, updateProduct);
+router.delete("/:id", requireAuth, deleteProduct);
 
 export default router;

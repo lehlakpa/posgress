@@ -4,7 +4,11 @@ export async function ensureProductsTable() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS products (
       id SERIAL PRIMARY KEY,
-      name VARCHAR(255) NOT NULL,
+      product_name VARCHAR(255) NOT NULL,
+      product_description TEXT,
+      image_1_url TEXT,
+      image_2_url TEXT,
+      image_3_url TEXT,
       price NUMERIC(10, 2) NOT NULL CHECK (price >= 0),
       stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -12,12 +16,12 @@ export async function ensureProductsTable() {
   `);
 }
 
-export async function createProduct({ name, price, stock }) {
+export async function createProduct({ product_name, product_description, price, images }) {
   const result = await pool.query(
-    `INSERT INTO products (name, price, stock)
-     VALUES ($1, $2, $3)
+    `INSERT INTO products (product_name, product_description, price, image_1_url, image_2_url, image_3_url)
+     VALUES ($1, $2, $3, $4, $5, $6)
      RETURNING *`,
-    [name, price, stock]
+    [product_name, product_description, price, ...images]
   );
   return result.rows[0];
 }
@@ -32,13 +36,16 @@ export async function getProductById(id) {
   return result.rows[0];
 }
 
-export async function updateProduct(id, { name, price, stock }) {
+export async function updateProduct(id, { product_name, product_description, price, images, imagesProvided }) {
   const result = await pool.query(
     `UPDATE products
-     SET name = $1, price = $2, stock = $3
-     WHERE id = $4
+     SET product_name = $1, product_description = $2, price = $3,
+         image_1_url = CASE WHEN $7 THEN $4 ELSE image_1_url END,
+         image_2_url = CASE WHEN $7 THEN $5 ELSE image_2_url END,
+         image_3_url = CASE WHEN $7 THEN $6 ELSE image_3_url END
+     WHERE id = $8
      RETURNING *`,
-    [name, price, stock, id]
+    [product_name, product_description, price, ...images, imagesProvided, id]
   );
   return result.rows[0];
 }
