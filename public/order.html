@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Place your order</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; color: #17211b; background: #f5f7f4; }
+    body { max-width: 760px; margin: 0 auto; padding: 20px 16px 48px; }
+    h1 { margin-bottom: 4px; }
+    .muted { color: #637067; }
+    .product, .checkout { background: white; border: 1px solid #e1e7e1; border-radius: 12px; padding: 16px; margin: 12px 0; }
+    .product { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .product-image { width: 88px; height: 72px; object-fit: cover; border-radius: 8px; background: #f0f2f0; }
+    .product-images { display: flex; gap: 6px; margin-bottom: 8px; }
+    .description { margin-top: 4px; }
+    .controls { display: flex; align-items: center; gap: 10px; }
+    button { border: 0; border-radius: 8px; padding: 10px 14px; background: #176b45; color: white; font-size: 16px; cursor: pointer; }
+    button.secondary { padding: 6px 12px; background: #e8eee9; color: #17211b; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .total { display: flex; justify-content: space-between; font-size: 1.2rem; font-weight: 700; }
+    .payment { display: flex; gap: 18px; margin: 16px 0; }
+    .status { min-height: 1.5em; }
+    @media (max-width: 460px) { .product { align-items: flex-start; flex-direction: column; } }
+  </style>
+</head>
+<body>
+  <h1>Menu</h1>
+  <p id="table-label" class="muted">Loading your table…</p>
+  <p id="status" class="status" role="status"></p>
+  <main id="products"></main>
+  <section class="checkout" aria-label="Checkout">
+    <p class="total"><span>Total</span><span id="total">Rs 0.00</span></p>
+    <fieldset class="payment">
+      <legend>Payment method</legend>
+      <label><input type="radio" name="payment" value="cash" checked> Pay cash</label>
+      <label><input type="radio" name="payment" value="bank"> Pay with bank</label>
+    </fieldset>
+    <button id="place-order" disabled>Place order</button>
+  </section>
+  <script>
+    const tableToken = new URLSearchParams(location.search).get("table");
+    const cart = new Map();
+    let menuProducts = [];
+    const statusNode = document.querySelector("#status");
+    const money = (value) => `NPR ${Number(value).toFixed(2)}`;
+
+    function setStatus(message) { statusNode.textContent = message; }
+
+    function renderProducts() {
+      const root = document.querySelector("#products");
+      root.replaceChildren();
+      for (const product of menuProducts) {
+        const row = document.createElement("article");
+        row.className = "product";
+        const info = document.createElement("div");
+        const name = document.createElement("strong");
+        name.textContent = product.product_name;
+        const description = document.createElement("div");
+        description.className = "muted description";
+        description.textContent = product.product_description || "";
+        const price = document.createElement("div");
+        price.textContent = money(product.price);
+        const images = document.createElement("div");
+        images.className = "product-images";
+        for (const imageUrl of product.images || []) {
+          const image = document.createElement("img");
+          image.className = "product-image";
+          image.src = imageUrl;
+          image.alt = product.product_name;
+          image.loading = "lazy";
+          image.onerror = () => image.remove();
+          images.append(image);
+        }
+        info.append(images, name, description, price);
+
+        const controls = document.createElement("div");
+        controls.className = "controls";
+        const minus = document.createElement("button");
+        minus.className = "secondary";
+        minus.textContent = "−";
+        minus.setAttribute("aria-label", `Remove one ${product.product_name}`);
+        const count = document.createElement("span");
+        const plus = document.createElement("button");
+        plus.className = "secondary";
+        plus.textContent = "+";
+        plus.setAttribute("aria-label", `Add one ${product.product_name}`);
+        const qty = cart.get(product.id) || 0;
+        count.textContent = String(qty);
+        minus.disabled = qty === 0;
+        minus.addEventListener("click", () => changeQuantity(product.id, -1));
+        plus.addEventListener("click", () => changeQuantity(product.id, 1));
+        controls.append(minus, count, plus);
+        row.append(info, controls);
+        root.append(row);
+      }
+      updateTotal();
+    }
+
+    function changeQuantity(id, change) {
+      const next = (cart.get(id) || 0) + change;
+      if (next > 0) cart.set(id, next);
+      else cart.delete(id);
+      renderProducts();
+    }
+
+    function updateTotal() {
+      const total = menuProducts.reduce((sum, product) => sum + Number(product.price) * (cart.get(product.id) || 0), 0);
+      document.querySelector("#total").textContent = money(total);
+      document.querySelector("#place-order").disabled = cart.size === 0;
+    }
+
+    async function loadMenu() {
+      if (!tableToken) throw new Error("This QR code does not include a table. Please ask staff for help.");
+      const response = await fetch(`/api/orders/menu/${encodeURIComponent(tableToken)}`);
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || "Could not load menu.");
+      document.querySelector("#table-label").textContent = `Ordering for ${result.data.table.table_name}`;
+      menuProducts = result.data.products;
+      renderProducts();
+    }
+
+    document.querySelector("#place-order").addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      setStatus("Submitting your order…");
+      try {
+        const payment_method = document.querySelector('input[name="payment"]:checked').value;
+        const items = Array.from(cart, ([product_id, quantity]) => ({ product_id, quantity }));
+        const response = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ table_token: tableToken, items, payment_method })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || "Could not place order.");
+        const order = result.data;
+        setStatus(`Order #${order.id} sent for ${order.table_name}. Total: ${money(order.total_amount)}. Payment: ${payment_method === "cash" ? "cash at counter" : "bank payment pending"}.`);
+        cart.clear();
+        renderProducts();
+      } catch (error) {
+        setStatus(error.message);
+        button.disabled = cart.size === 0;
+      }
+    });
+
+    loadMenu().catch((error) => setStatus(error.message));
+  </script>
+</body>
+</html>
