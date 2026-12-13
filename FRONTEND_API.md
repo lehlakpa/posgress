@@ -276,6 +276,7 @@ POST /api/auth/login
 ```
 
 Read `data.accessToken` from the response and use it in the `Authorization` header for table and product management.
+Login is limited to five unsuccessful attempts per client IP in a 15-minute window. Successful logins do not count toward the limit. A limited request receives HTTP `429` and a `Retry-After` header.
 
 ## Common errors
 
