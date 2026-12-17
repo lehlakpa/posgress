@@ -1,0 +1,3 @@
+ALTER TABLE orders
+  ADD COLUMN IF NOT EXISTS customer_name VARCHAR(200),
+  ADD COLUMN IF NOT EXISTS customer_number VARCHAR(10);

@@ -58,11 +58,13 @@ Use `table.qr_token` from the QR link as `:tableToken`. Keep that token with the
 POST /api/orders
 ```
 
-No authentication required. `product_id` and `quantity` must be positive integers. `payment_method` must be `cash` or `bank`.
+Requires `Authorization: Bearer <accessToken>`. Get the access token from `POST /api/auth/login`. Provide the customer's name and 10-digit phone number. `product_id` and `quantity` must be positive integers. `payment_method` must be `cash` or `bank`.
 
 ```json
 {
   "table_token": "<qr_token>",
+  "customer_name": "Asha Rai",
+  "customer_number": "9841234567",
   "items": [
     { "product_id": 7, "quantity": 2 },
     { "product_id": 9, "quantity": 1 }
@@ -79,6 +81,8 @@ Example response:
   "data": {
     "id": 25,
     "table_id": 1,
+    "customer_name": "Asha Rai",
+    "customer_number": "9841234567",
     "payment_method": "cash",
     "payment_status": "pending",
     "total_amount": "900.00",
@@ -148,6 +152,16 @@ GET /api/products
 
 For browser navigation with `Accept: text/html`, `GET /products?table=<qr_token>` serves the customer order page instead of product JSON.
 
+Product list and detail success responses tell Cloudflare to cache for 60 seconds, while the browser receives `Cache-Control: no-store`. In Cloudflare, create a Cache Rule for the API JSON paths:
+
+```text
+(http.host eq "api.lakpangundusherpa.com.np"
+ and http.request.method eq "GET"
+ and starts_with(http.request.uri.path, "/api/products"))
+```
+
+Set **Cache eligibility** to **Eligible for cache**, and **Edge TTL** to respect the origin `Cloudflare-CDN-Cache-Control` header. Do not match login, table, or order paths. Product changes may take up to 60 seconds to appear from cache.
+
 ### Get one product (public)
 
 ```http
@@ -183,7 +197,7 @@ Authorization: Bearer <accessToken>
 Content-Type: image/jpeg
 ```
 
-`:slot` must be `1`, `2`, or `3`. Send the image file bytes as the raw request body (not JSON or multipart form data). PNG, JPEG, and WebP are accepted, up to 5 MB per image.
+`:slot` must be `1`, `2`, or `3`. Send the image file bytes as the raw request body (not JSON or multipart form data). PNG, JPEG, and WebP are accepted, up to 10 MB per image.
 
 ```js
 const response = await fetch(`${API_BASE}/products/${productId}/images/1`, {

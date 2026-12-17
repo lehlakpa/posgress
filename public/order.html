@@ -20,6 +20,9 @@
     button:disabled { opacity: .5; cursor: not-allowed; }
     .total { display: flex; justify-content: space-between; font-size: 1.2rem; font-weight: 700; }
     .payment { display: flex; gap: 18px; margin: 16px 0; }
+    .customer-fields { display: grid; gap: 12px; margin: 16px 0; }
+    .customer-fields label { display: grid; gap: 5px; }
+    .customer-fields input { box-sizing: border-box; width: 100%; padding: 10px; border: 1px solid #cbd5cc; border-radius: 8px; font: inherit; }
     .status { min-height: 1.5em; }
     @media (max-width: 460px) { .product { align-items: flex-start; flex-direction: column; } }
   </style>
@@ -30,6 +33,12 @@
   <p id="status" class="status" role="status"></p>
   <main id="products"></main>
   <section class="checkout" aria-label="Checkout">
+    <div class="customer-fields">
+      <label for="customer-name">Your name</label>
+      <input id="customer-name" name="customer_name" type="text" maxlength="200" autocomplete="name" required>
+      <label for="customer-number">Phone number</label>
+      <input id="customer-number" name="customer_number" type="tel" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" autocomplete="tel" placeholder="10-digit phone number" required>
+    </div>
     <p class="total"><span>Total</span><span id="total">Rs 0.00</span></p>
     <fieldset class="payment">
       <legend>Payment method</legend>
@@ -122,15 +131,23 @@
 
     document.querySelector("#place-order").addEventListener("click", async (event) => {
       const button = event.currentTarget;
+      const customer_name = document.querySelector("#customer-name").value.trim();
+      const customer_number = document.querySelector("#customer-number").value.trim();
+      if (!customer_name || !/^\d{10}$/.test(customer_number)) {
+        setStatus("Enter your name and a valid 10-digit phone number.");
+        return;
+      }
       button.disabled = true;
       setStatus("Submitting your order…");
       try {
+        const accessToken = localStorage.getItem("accessToken");
+        if (!accessToken) throw new Error("Please log in before placing an order.");
         const payment_method = document.querySelector('input[name="payment"]:checked').value;
         const items = Array.from(cart, ([product_id, quantity]) => ({ product_id, quantity }));
         const response = await fetch("/api/orders", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ table_token: tableToken, items, payment_method })
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+          body: JSON.stringify({ table_token: tableToken, customer_name, customer_number, items, payment_method })
         });
         const result = await response.json();
         if (!response.ok) throw new Error(result.message || "Could not place order.");

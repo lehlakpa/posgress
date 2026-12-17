@@ -7,25 +7,7 @@ import {
   setProductImage as saveProductImage,
 } from "../models/product.model.js";
 import { detectImageType, uploadProductImage } from "../utils/cloudflare-r2.js";
-
-function parseImages(images) {
-  if (images === undefined) return { values: [null, null, null], provided: false };
-  if (!Array.isArray(images) || images.length > 3) return null;
-  const values = [...images];
-  while (values.length < 3) values.push(null);
-  if (!values.every((value) => value == null || value === "" ||
-      (typeof value === "string" && isHttpUrl(value)))) return null;
-  return { values: values.map((value) => value || null), provided: true };
-}
-
-function isHttpUrl(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
+import { validateProductPayload } from "../utils/product-validation.js";
 
 function withImages(product) {
   if (!product) return product;
@@ -36,28 +18,24 @@ function withImages(product) {
   };
 }
 
+function setProductCacheHeaders(res) {
+  // Keep browsers from retaining product data; Cloudflare may cache it for 60 seconds.
+  res.set("Cache-Control", "no-store");
+  res.set("Cloudflare-CDN-Cache-Control", "public, max-age=60");
+}
+
 // CREATE PRODUCT
 export const createProduct = async (req, res) => {
   try {
-    const { product_name, product_description, price, images } = req.body ?? {};
-    const numericPrice = Number(price);
-    const parsedImages = parseImages(images);
-
-    if (typeof product_name !== "string" || !product_name.trim() || price == null ||
-        !Number.isFinite(numericPrice) || numericPrice < 0 ||
-        (product_description != null && typeof product_description !== "string") || !parsedImages) {
+    const productData = validateProductPayload(req.body);
+    if (!productData) {
       return res.status(400).json({
         success: false,
         message: "Invalid product information"
       });
     }
 
-    const product = await insertProduct({
-      product_name: product_name.trim(),
-      product_description: product_description?.trim() || null,
-      price: numericPrice,
-      images: parsedImages.values
-    });
+    const product = await insertProduct(productData);
     res.status(201).json({ success: true, data: withImages(product) });
   } catch (error) {
     console.error("Failed to create product:", error.message);
@@ -69,6 +47,7 @@ export const createProduct = async (req, res) => {
 export const getProducts = async (_req, res) => {
   try {
     const products = await findProducts();
+    setProductCacheHeaders(res);
     res.json({ success: true, data: products.map(withImages) });
   } catch (error) {
     console.error("Failed to fetch products:", error.message);
@@ -83,6 +62,7 @@ export const getProductById = async (req, res) => {
     if (!product) {
       return res.status(404).json({ success: false, message: "Product not found" });
     }
+    setProductCacheHeaders(res);
     res.json({ success: true, data: withImages(product) });
   } catch (error) {
     console.error("Failed to fetch product:", error.message);
@@ -93,22 +73,12 @@ export const getProductById = async (req, res) => {
 // UPDATE PRODUCT
 export const updateProduct = async (req, res) => {
   try {
-    const { product_name, product_description, price, images } = req.body ?? {};
-    const numericPrice = Number(price);
-    const parsedImages = parseImages(images);
-    if (typeof product_name !== "string" || !product_name.trim() || price == null ||
-        !Number.isFinite(numericPrice) || numericPrice < 0 ||
-        (product_description != null && typeof product_description !== "string") || !parsedImages) {
+    const productData = validateProductPayload(req.body);
+    if (!productData) {
       return res.status(400).json({ success: false, message: "Invalid product information" });
     }
 
-    const product = await saveProduct(req.params.id, {
-      product_name: product_name.trim(),
-      product_description: product_description?.trim() || null,
-      price: numericPrice,
-      images: parsedImages.values,
-      imagesProvided: parsedImages.provided
-    });
+    const product = await saveProduct(req.params.id, productData);
     if (!product) {
       return res.status(404).json({ success: false, message: "Product not found" });
     }

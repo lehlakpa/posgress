@@ -1,0 +1,115 @@
+{
+  "title": "Order API",
+  "basePath": "/api/orders",
+  "authentication": {
+    "type": "Bearer",
+    "header": "Authorization: Bearer <accessToken>",
+    "loginEndpoint": "POST /api/auth/login",
+    "tokenResponsePath": "data.accessToken",
+    "browserStorageKey": "accessToken"
+  },
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/",
+      "fullPath": "/api/orders",
+      "authenticationRequired": true,
+      "headers": {
+        "Authorization": "Bearer <accessToken>"
+      },
+      "queryParameters": {
+        "limit": "Optional integer from 1 to 100; defaults to 50"
+      },
+      "description": "List recent orders, newest first, including customer, table, payment, and item details.",
+      "successStatus": 200,
+      "successResponse": {
+        "success": true,
+        "data": [
+          {
+            "id": 25,
+            "table_id": 1,
+            "table_name": "Table 1",
+            "customer_name": "Asha Rai",
+            "customer_number": "9841234567",
+            "payment_method": "cash",
+            "payment_status": "pending",
+            "total_amount": "900.00",
+            "created_at": "2026-12-13T10:00:00.000Z",
+            "items": []
+          }
+        ]
+      },
+      "errors": [
+        { "status": 400, "message": "limit must be an integer from 1 to 100" },
+        { "status": 401, "message": "Missing or invalid access token" },
+        { "status": 500, "message": "Failed to fetch orders" }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/menu/{tableToken}",
+      "fullPath": "/api/orders/menu/{tableToken}",
+      "authenticationRequired": false,
+      "description": "Load the active table and customer menu using the QR token.",
+      "successStatus": 200,
+      "successResponse": {
+        "success": true,
+        "data": {
+          "table": { "id": 1, "table_name": "Table 1" },
+          "products": []
+        }
+      },
+      "errors": [
+        { "status": 404, "message": "Table not found" },
+        { "status": 500, "message": "Failed to load menu" }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/",
+      "fullPath": "/api/orders",
+      "authenticationRequired": true,
+      "headers": {
+        "Authorization": "Bearer <accessToken>",
+        "Content-Type": "application/json"
+      },
+      "requestBody": {
+        "table_token": "<qr_token>",
+        "customer_name": "Asha Rai",
+        "customer_number": "9841234567",
+        "items": [
+          { "product_id": 7, "quantity": 2 }
+        ],
+        "payment_method": "cash"
+      },
+      "validation": {
+        "customer_name": "Required string, maximum 200 characters",
+        "customer_number": "Required 10-digit phone number",
+        "items": "1 to 100 entries; each product_id and quantity must be positive integers; each product may appear once",
+        "payment_method": ["cash", "bank"]
+      },
+      "successStatus": 201,
+      "successResponse": {
+        "success": true,
+        "data": {
+          "id": 25,
+          "table_id": 1,
+          "customer_name": "Asha Rai",
+          "customer_number": "9841234567",
+          "payment_method": "cash",
+          "payment_status": "pending",
+          "total_amount": "900.00",
+          "currency": "NPR",
+          "items": [],
+          "table_name": "Table 1"
+        }
+      },
+      "errors": [
+        { "status": 400, "message": "Invalid order information" },
+        { "status": 401, "message": "Missing or invalid access token" },
+        { "status": 404, "message": "Table not found" },
+        { "status": 500, "message": "Failed to place order" }
+      ]
+    }
+  ]
+}

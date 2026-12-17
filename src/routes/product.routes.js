@@ -19,7 +19,7 @@ router.put("/:id", requireAuth, updateProduct);
 router.post(
   "/:id/images/:slot",
   requireAuth,
-  express.raw({ type: ["image/png", "image/jpeg", "image/webp"], limit: "5mb" }),
+  express.raw({ type: ["image/png", "image/jpeg", "image/webp"], limit: "10mb" }),
   uploadProductImageController
 );
 router.delete("/:id", requireAuth, deleteProduct);
